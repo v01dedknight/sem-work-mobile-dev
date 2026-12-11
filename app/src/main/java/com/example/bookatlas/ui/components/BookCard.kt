@@ -1,5 +1,8 @@
 package com.example.bookatlas.ui.components
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -48,46 +50,72 @@ fun BookCard(book: Book, onClick: () -> Unit, onFavorite: () -> Unit, modifier: 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            AsyncImage(
-                model = book.coverUrl.ifBlank { null },
-                contentDescription = "Обложка книги ${book.title}",
-                placeholder = painterResource(R.drawable.book_placeholder),
-                error = painterResource(R.drawable.book_placeholder),
-                fallback = painterResource(R.drawable.book_placeholder),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(width = 92.dp, height = 128.dp)
-                    .clip(RoundedCornerShape(12.dp))
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = book.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = book.author,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "${book.downloads} загрузок",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-            IconButton(onClick = onFavorite) {
-                Icon(
-                    imageVector = if (book.isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                    contentDescription = if (book.isFavorite) "Убрать из избранного" else "В избранное",
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
+            BookCover(book, Modifier.size(width = 92.dp, height = 128.dp)
+                .clip(RoundedCornerShape(12.dp)))
+            BookCardInfo(book, Modifier.weight(1f))
+            FavoriteButton(book.isFavorite, onFavorite)
+        }
+    }
+}
+
+@Composable
+fun BookCover(book: Book, modifier: Modifier = Modifier) {
+    AsyncImage(
+        model = book.coverUrl.ifBlank { null },
+        contentDescription = "Обложка книги ${book.title}",
+        placeholder = painterResource(R.drawable.book_placeholder),
+        error = painterResource(R.drawable.book_placeholder),
+        fallback = painterResource(R.drawable.book_placeholder),
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun FavoriteButton(isFavorite: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(
+            imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+            contentDescription = if (isFavorite) "Убрать из избранного" else "В избранное",
+            tint = MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
+@Composable
+private fun BookCardInfo(book: Book, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            text = book.title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = book.author,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "${book.downloads} загрузок",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
+@Composable
+fun BookList(books: List<Book>, onOpenBook: (Int) -> Unit, onFavorite: (Int) -> Unit) {
+    LazyColumn(contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        items(books, key = { it.id }) { book ->
+            BookCard(book, onClick = { onOpenBook(book.id) },
+                onFavorite = { onFavorite(book.id) })
         }
     }
 }

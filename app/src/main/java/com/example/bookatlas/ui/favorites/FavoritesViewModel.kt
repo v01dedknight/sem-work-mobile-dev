@@ -14,20 +14,12 @@ import kotlinx.coroutines.launch
 
 data class FavoritesUiState(val books: List<Book> = emptyList())
 
-sealed interface FavoritesEvent {
-    data class ToggleFavorite(val bookId: Int) : FavoritesEvent
-}
-
 class FavoritesViewModel(private val repository: BooksRepository) : ViewModel() {
     val uiState = repository.favorites.map { FavoritesUiState(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FavoritesUiState())
 
-    fun onEvent(event: FavoritesEvent) {
-        when (event) {
-            is FavoritesEvent.ToggleFavorite -> viewModelScope.launch {
-                repository.toggleFavorite(event.bookId)
-            }
-        }
+    fun toggleFavorite(bookId: Int) {
+        viewModelScope.launch { repository.toggleFavorite(bookId) }
     }
 
     companion object {

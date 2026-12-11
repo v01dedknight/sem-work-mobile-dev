@@ -10,11 +10,12 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.bookatlas.data.BooksRepository
 import com.example.bookatlas.data.RequestResult
 import com.example.bookatlas.domain.Book
+import com.example.bookatlas.domain.filterCatalog
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class CatalogUiState(
@@ -26,25 +27,7 @@ data class CatalogUiState(
     val lastSync: Long = 0L
 )
 
-sealed interface CatalogEvent {
-    data class QueryChanged(val value: String) : CatalogEvent
-    data object Search : CatalogEvent
-    data object Refresh : CatalogEvent
-    data class ToggleFavorite(val bookId: Int) : CatalogEvent
-    data object DismissError : CatalogEvent
-}
-
 private data class NetworkStatus(val busy: Boolean = true, val error: String? = null)
-
-fun filterCatalog(books: List<Book>, query: String): List<Book> {
-    val term = query.trim()
-    if (term.isBlank()) return books.sortedByDescending(Book::downloads)
-    return books.filter {
-        it.title.contains(term, ignoreCase = true) ||
-            it.author.contains(term, ignoreCase = true) ||
-            it.subjects.contains(term, ignoreCase = true)
-    }.sortedByDescending(Book::downloads)
-}
 
 class CatalogViewModel(
     private val repository: BooksRepository,
@@ -52,6 +35,7 @@ class CatalogViewModel(
 ) : ViewModel() {
     private val query = savedStateHandle.getStateFlow("catalog_query", "")
     private val status = MutableStateFlow(NetworkStatus())
+    private var refreshJob: Job? = null
 
     val uiState = combine(repository.books, query, status, repository.lastSync) {
             books, text, network, timestamp ->
@@ -67,19 +51,20 @@ class CatalogViewModel(
 
     init { refresh() }
 
-    fun onEvent(event: CatalogEvent) {
-        when (event) {
-            is CatalogEvent.QueryChanged -> savedStateHandle["catalog_query"] = event.value
-            CatalogEvent.Search, CatalogEvent.Refresh -> refresh()
-            is CatalogEvent.ToggleFavorite -> viewModelScope.launch {
-                repository.toggleFavorite(event.bookId)
-            }
-            CatalogEvent.DismissError -> status.update { it.copy(error = null) }
-        }
+    fun onQueryChanged(value: String) {
+        savedStateHandle["catalog_query"] = value
     }
 
-    private fun refresh() {
-        viewModelScope.launch {
+    fun search() = refresh()
+
+    fun toggleFavorite(bookId: Int) {
+        viewModelScope.launch { repository.toggleFavorite(bookId) }
+    }
+
+    fun refresh() {
+        // Повторный поиск отменяет предыдущий сетевой запрос.
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             status.value = NetworkStatus(busy = true)
             val result = repository.refresh(query.value)
             status.value = NetworkStatus(

@@ -7,6 +7,7 @@ import com.example.bookatlas.domain.Book
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import retrofit2.HttpException
 
@@ -19,11 +20,13 @@ class DefaultBooksRepository(
     override val lastSync: Flow<Long> = cache.lastSync
 
     override suspend fun refresh(query: String): RequestResult = request {
+        cache.books.first() // Дождаться чтения локальных данных перед сетью.
         val remote = api.getBooks(query.trim().ifBlank { null })
-        cache.merge(remote.results.map { it.toDomain() })
+        cache.merge(remote.results.map { it.toDomain() }, catalogSync = true)
     }
 
     override suspend fun refreshBook(id: Int): RequestResult = request {
+        cache.books.first()
         cache.merge(listOf(api.getBook(id).toDomain()))
     }
 

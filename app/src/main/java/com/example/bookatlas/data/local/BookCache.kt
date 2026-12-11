@@ -38,24 +38,24 @@ class BookCache(context: Context, private val gson: Gson) {
         if (error is IOException) emit(emptyPreferences()) else throw error
     }
 
-    val books: Flow<List<Book>> = safePreferences.map { decode(it[booksKey]) }
+    val books: Flow<List<Book>> = safePreferences.map { BookMerger.limitCache(decode(it[booksKey])) }
     val lastSync: Flow<Long> = safePreferences.map { it[refreshedKey] ?: 0L }
 
-    suspend fun merge(incoming: List<Book>) {
+    suspend fun merge(incoming: List<Book>, catalogSync: Boolean = false) {
         store.edit { preferences ->
             val now = System.currentTimeMillis()
             val cached = decode(preferences[booksKey])
             preferences[booksKey] = encode(BookMerger.merge(cached, incoming, now))
-            preferences[refreshedKey] = now
+            if (catalogSync) preferences[refreshedKey] = now
         }
     }
 
     suspend fun toggleFavorite(bookId: Int) {
         store.edit { preferences ->
             val cached = decode(preferences[booksKey])
-            preferences[booksKey] = encode(cached.map { book ->
+            preferences[booksKey] = encode(BookMerger.limitCache(cached.map { book ->
                 if (book.id == bookId) book.copy(isFavorite = !book.isFavorite) else book
-            })
+            }))
         }
     }
 }

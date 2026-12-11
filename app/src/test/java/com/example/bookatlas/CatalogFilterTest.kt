@@ -1,7 +1,7 @@
 package com.example.bookatlas
 
 import com.example.bookatlas.domain.Book
-import com.example.bookatlas.ui.catalog.filterCatalog
+import com.example.bookatlas.domain.filterCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

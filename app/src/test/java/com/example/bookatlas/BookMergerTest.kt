@@ -28,4 +28,20 @@ class BookMergerTest {
         val result = BookMerger.merge(emptyList(), listOf(book(3)), 1000L)
         assertFalse(result.single().isFavorite)
     }
+    @Test fun cacheKeepsAllFavoritesAndNewestRegularBooks() {
+        val favorites = (1..120).map { book(it, favorite = true) }
+        val regular = (121..270).map { book(it).copy(updatedAt = it.toLong()) }
+        val result = BookMerger.limitCache(favorites + regular)
+        assertEquals(120, result.count { it.isFavorite })
+        assertEquals(100, result.count { !it.isFavorite })
+        assertEquals((171..270).toSet(), result.filterNot { it.isFavorite }.map { it.id }.toSet())
+    }
+
+    @Test fun newlyFetchedBookDisplacesOldestRegularBook() {
+        val cached = (1..100).map { book(it).copy(updatedAt = it.toLong()) }
+        val result = BookMerger.merge(cached, listOf(book(101)), 1000L)
+        assertEquals(100, result.size)
+        assertTrue(result.any { it.id == 101 })
+        assertFalse(result.any { it.id == 1 })
+    }
 }

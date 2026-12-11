@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.bookatlas.data.BooksRepository
 import com.example.bookatlas.data.RequestResult
 import com.example.bookatlas.domain.Book
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -22,11 +23,6 @@ data class DetailUiState(
     val error: String? = null
 )
 
-sealed interface DetailEvent {
-    data object Retry : DetailEvent
-    data object ToggleFavorite : DetailEvent
-}
-
 private data class DetailNetwork(val loading: Boolean = true, val error: String? = null)
 
 class DetailViewModel(
@@ -35,6 +31,7 @@ class DetailViewModel(
 ) : ViewModel() {
     private val bookId: Int = checkNotNull(savedStateHandle["bookId"])
     private val network = MutableStateFlow(DetailNetwork())
+    private var refreshJob: Job? = null
     val uiState = combine(repository.books, network) { books, status ->
         val book = books.firstOrNull { it.id == bookId }
         DetailUiState(book, loading = status.loading && book == null, error = status.error)
@@ -42,17 +39,15 @@ class DetailViewModel(
 
     init { refresh() }
 
-    fun onEvent(event: DetailEvent) {
-        when (event) {
-            DetailEvent.Retry -> refresh()
-            DetailEvent.ToggleFavorite -> viewModelScope.launch {
-                repository.toggleFavorite(bookId)
-            }
-        }
+    fun toggleFavorite() {
+        viewModelScope.launch { repository.toggleFavorite(bookId) }
     }
 
+    fun retry() = refresh()
+
     private fun refresh() {
-        viewModelScope.launch {
+        if (refreshJob?.isActive == true) return
+        refreshJob = viewModelScope.launch {
             network.value = DetailNetwork(loading = true)
             val result = repository.refreshBook(bookId)
             network.value = DetailNetwork(
